@@ -67,8 +67,8 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         _______, _______, _______, _______, _______, _______, _______, KC_P7,   KC_P8,   KC_P9,   KC_PAST, _______, _______, KC_NUM,           KC_INS,
         _______, _______, RGB_HUI, _______, _______, _______, _______, KC_P4,   KC_P5,   KC_P6,   KC_PMNS, _______, SIDE_PWR, SIDE_MODE,          KC_HOME,
         _______, RGB_SAD, RGB_HUD, RGB_SAI, _______, _______, _______, KC_P1,   KC_P2,   KC_P3,   KC_PPLS, _______,          RGB_TOG,          KC_END,
-        _______, RGB_VAD, RGB_VAI, _______, _______, _______, _______, KC_P0,   KC_PDOT, KC_PENT, KC_PSLS,          _______, RGB_SPI, _______,
-        _______, _______, _______,                   _______,                            _______, _______, _______,          RGB_RMOD, RGB_SPD, RGB_MOD
+        KC_MPRV, RGB_VAD, RGB_VAI, _______, _______, _______, _______, KC_P0,   KC_PDOT, KC_PENT, KC_PSLS,          KC_MNXT, RGB_SPI, _______,
+        _______, _______, _______,                   KC_MPLY,                            _______, _______, _______,          RGB_RMOD, RGB_SPD, RGB_MOD
     ),
 };
 
