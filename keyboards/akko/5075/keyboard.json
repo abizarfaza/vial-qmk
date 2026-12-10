@@ -23,7 +23,7 @@
         "bootmagic": true,
         "command": false,
         "console": false,
-        "dip_switch": true,
+        "dip_switch": false,
         "encoder": true,
         "extrakey": true,
         "mousekey": false,

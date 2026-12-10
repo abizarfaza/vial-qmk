@@ -211,8 +211,4 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
     return true;
 }
 
-bool dip_switch_update_user(uint8_t index, bool active) {
-    // The stock 5075 firmware uses the DIP switch to select Windows/macOS
-    // default layers (0/1/3/4). This keymap only defines BASE/ALT, so ignore it.
-    return false;
-}
+

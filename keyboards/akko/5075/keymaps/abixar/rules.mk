@@ -3,3 +3,5 @@ VIA_ENABLE = yes
 VIAL_ENABLE = yes
 VIALRGB_ENABLE = yes
 VIAL_INSECURE = yes
+
+DEBOUNCE_TYPE = sym_eager_pk
