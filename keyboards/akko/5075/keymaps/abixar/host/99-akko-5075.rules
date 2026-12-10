@@ -1,0 +1,4 @@
+# Raw HID access for the Akko 5075 (VID 0xFFFE, PID 0x000B).
+# Install as /etc/udev/rules.d/99-akko-5075.rules for the visualizer to open
+# /dev/hidraw* as your user.
+KERNEL=="hidraw*", ATTRS{idVendor}=="fffe", ATTRS{idProduct}=="000b", MODE="0660", TAG+="uaccess"

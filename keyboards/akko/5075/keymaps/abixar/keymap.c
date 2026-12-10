@@ -34,23 +34,44 @@ enum side_glow_animations {
     SIDE_CHEVRON_RTL,       // chevron, right strip leads
     SIDE_MULTISPLASH,       // typing ripples, hue per ripple
     SIDE_SOLID_MULTISPLASH, // typing ripples, base hue
+    AUDIO_VIZ_MODE,         // host-driven side VU + matrix wave
     SIDE_ANIM_COUNT,
 };
 
 enum custom_keycodes {
     SIDE_MODE = QK_KB_0,
     SIDE_PWR  = QK_KB_1,
+    AUDIO_VIZ = QK_KB_2,
 };
 
 typedef struct {
     uint8_t animation;
     uint8_t enabled;
+    uint8_t prev_animation;
 } side_glow_config_t;
 
 static side_glow_config_t side_glow = {
-    .animation = SIDE_FOLLOW,
-    .enabled   = 1,
+    .animation      = SIDE_FOLLOW,
+    .enabled        = 1,
+    .prev_animation = SIDE_FOLLOW,
 };
+
+#define AUDIO_VIZ_CMD 0x55
+#define AUDIO_VIZ_BANDS 22
+#define AUDIO_VIZ_REPORT_SIZE 32
+#define AUDIO_VIZ_TIMEOUT_MS 2000
+#define AUDIO_VIZ_FLAG_END 0x80
+
+// Host -> keyboard report: [0x55, overall, flags, band0..band21, 0...]
+
+static uint8_t  audio_viz_bands[AUDIO_VIZ_BANDS];
+static uint8_t  audio_viz_level;
+static uint32_t audio_viz_last;
+static bool     audio_viz_seen;
+
+static bool audio_viz_active(void) {
+    return audio_viz_seen && timer_elapsed32(audio_viz_last) < AUDIO_VIZ_TIMEOUT_MS;
+}
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [BASE] = LAYOUT( /* Base */
@@ -63,7 +84,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     ),
 
     [ALT] = LAYOUT( /* Alt */
-        QK_BOOT, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, QK_CLEAR_EEPROM,  _______,
+        QK_BOOT, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, QK_CLEAR_EEPROM,  AUDIO_VIZ,
         _______, _______, _______, _______, _______, _______, _______, KC_P7,   KC_P8,   KC_P9,   KC_PAST, _______, _______, KC_NUM,           KC_INS,
         _______, _______, RGB_HUI, _______, _______, _______, _______, KC_P4,   KC_P5,   KC_P6,   KC_PMNS, _______, SIDE_PWR, SIDE_MODE,          KC_HOME,
         _______, RGB_SAD, RGB_HUD, RGB_SAI, _______, _______, _______, KC_P1,   KC_P2,   KC_P3,   KC_PPLS, _______,          RGB_TOG,          KC_END,
@@ -79,6 +100,23 @@ const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][NUM_DIRECTIONS] = {
 };
 #endif
 
+void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
+    if (length == AUDIO_VIZ_REPORT_SIZE && data[0] == AUDIO_VIZ_CMD) {
+        if (data[2] & AUDIO_VIZ_FLAG_END) {
+            audio_viz_seen = false;
+            return;
+        }
+        audio_viz_level = data[1];
+        for (uint8_t i = 0; i < AUDIO_VIZ_BANDS; i++) {
+            audio_viz_bands[i] = data[3 + i];
+        }
+        audio_viz_last = timer_read32();
+        audio_viz_seen = true;
+        return;
+    }
+    data[0] = 0xFF; // id_unhandled, matching the weak via.c default
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     switch (keycode) {
         case SIDE_MODE:
@@ -93,26 +131,78 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 eeconfig_update_kb_datablock(&side_glow, 0, sizeof(side_glow));
             }
             return false;
+        case AUDIO_VIZ:
+            if (record->event.pressed) {
+                if (side_glow.animation == AUDIO_VIZ_MODE) {
+                    side_glow.animation = side_glow.prev_animation;
+                    if (side_glow.animation >= SIDE_ANIM_COUNT || side_glow.animation == AUDIO_VIZ_MODE) {
+                        side_glow.animation = SIDE_FOLLOW;
+                    }
+                } else {
+                    side_glow.prev_animation = side_glow.animation;
+                    side_glow.animation      = AUDIO_VIZ_MODE;
+                    side_glow.enabled        = 1;
+                }
+                eeconfig_update_kb_datablock(&side_glow, 0, sizeof(side_glow));
+            }
+            return false;
     }
     return true;
 }
 
 void keyboard_post_init_user(void) {
-    side_glow.animation = SIDE_FOLLOW;
-    side_glow.enabled   = 1;
+    side_glow.animation      = SIDE_FOLLOW;
+    side_glow.enabled        = 1;
+    side_glow.prev_animation = SIDE_FOLLOW;
     if (eeconfig_is_kb_datablock_valid()) {
         eeconfig_read_kb_datablock(&side_glow, 0, sizeof(side_glow));
     }
     if (side_glow.animation >= SIDE_ANIM_COUNT) {
         side_glow.animation = SIDE_FOLLOW;
     }
+    if (side_glow.prev_animation >= SIDE_ANIM_COUNT || side_glow.prev_animation == AUDIO_VIZ_MODE) {
+        side_glow.prev_animation = SIDE_FOLLOW;
+    }
     side_glow.enabled = side_glow.enabled ? 1 : 0;
 }
 
 void eeconfig_init_kb_datablock(void) {
-    side_glow.animation = SIDE_FOLLOW;
-    side_glow.enabled   = 1;
+    side_glow.animation      = SIDE_FOLLOW;
+    side_glow.enabled        = 1;
+    side_glow.prev_animation = SIDE_FOLLOW;
     eeconfig_update_kb_datablock(&side_glow, 0, sizeof(side_glow));
+}
+
+static void render_audio_viz(uint8_t led_min, uint8_t led_max) {
+    uint8_t time     = scale16by8(g_rgb_timer, qadd8(rgb_matrix_config.speed / 4, 1));
+    uint8_t global_v = rgb_matrix_config.hsv.v;
+
+    hsv_t vu     = {.h = scale8(85, 255 - audio_viz_level), .s = 255, .v = scale8(audio_viz_level, global_v)};
+    rgb_t vu_rgb = hsv_to_rgb(vu);
+
+    for (uint8_t i = led_min; i < led_max; i++) {
+        if (g_led_config.flags[i] & LED_FLAG_UNDERGLOW) {
+            rgb_matrix_set_color(i, vu_rgb.r, vu_rgb.g, vu_rgb.b);
+        } else if (g_led_config.flags[i] & LED_FLAG_KEYLIGHT) {
+            uint8_t  x      = g_led_config.point[i].x;
+            uint8_t  y      = g_led_config.point[i].y;
+            uint8_t  band   = ((uint16_t)x * (AUDIO_VIZ_BANDS - 1)) / 224;
+            if (band >= AUDIO_VIZ_BANDS) {
+                band = AUDIO_VIZ_BANDS - 1;
+            }
+            uint8_t  level  = audio_viz_bands[band];
+            uint16_t height = (y >= 64) ? 0 : (((uint16_t)(64 - y) * 255) / 64);
+            if (level > 0 && (uint16_t)level + 5 >= height) {
+                hsv_t key = {.h = (uint8_t)(time + band * 10), .s = 255, .v = scale8(level, global_v)};
+                rgb_t rgb = hsv_to_rgb(key);
+                rgb_matrix_set_color(i, rgb.r, rgb.g, rgb.b);
+            } else {
+                rgb_matrix_set_color(i, 0, 0, 0);
+            }
+        } else {
+            rgb_matrix_set_color(i, 0, 0, 0);
+        }
+    }
 }
 
 bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
@@ -133,6 +223,14 @@ bool rgb_matrix_indicators_advanced_user(uint8_t led_min, uint8_t led_max) {
         return true;
     }
 #endif
+
+    if (side_glow.animation == AUDIO_VIZ_MODE) {
+        if (!audio_viz_active()) {
+            return true; // no recent host data: let the normal effect show
+        }
+        render_audio_viz(led_min, led_max);
+        return true;
+    }
 
     uint8_t time = scale16by8(g_rgb_timer, qadd8(rgb_matrix_config.speed / 4, 1));
     for (uint8_t i = led_min; i < led_max; i++) {
