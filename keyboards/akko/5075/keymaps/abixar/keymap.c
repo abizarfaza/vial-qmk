@@ -62,6 +62,13 @@ static side_glow_config_t side_glow = {
 #define AUDIO_VIZ_TIMEOUT_MS 2000
 #define AUDIO_VIZ_FLAG_END 0x80
 
+// Side VU hue anchors (0-255). Green/yellow cover the lower ~70% of the
+// level range; full red is reached at ~94%.
+#define AUDIO_VIZ_VU_GREEN 85
+#define AUDIO_VIZ_VU_YELLOW 43
+#define AUDIO_VIZ_VU_RED_START 179 // ~70%
+#define AUDIO_VIZ_VU_RED_FULL 240  // ~94%
+
 // Host -> keyboard report: [0x55, overall, flags, band0..band21, 0...]
 
 static uint8_t  audio_viz_bands[AUDIO_VIZ_BANDS];
@@ -173,11 +180,21 @@ void eeconfig_init_kb_datablock(void) {
     eeconfig_update_kb_datablock(&side_glow, 0, sizeof(side_glow));
 }
 
+static uint8_t audio_viz_vu_hue(uint8_t level) {
+    if (level <= AUDIO_VIZ_VU_RED_START) {
+        return AUDIO_VIZ_VU_GREEN - (uint8_t)(((uint16_t)level * (AUDIO_VIZ_VU_GREEN - AUDIO_VIZ_VU_YELLOW)) / AUDIO_VIZ_VU_RED_START);
+    }
+    if (level >= AUDIO_VIZ_VU_RED_FULL) {
+        return 0;
+    }
+    return AUDIO_VIZ_VU_YELLOW - (uint8_t)(((uint16_t)(level - AUDIO_VIZ_VU_RED_START) * AUDIO_VIZ_VU_YELLOW) / (AUDIO_VIZ_VU_RED_FULL - AUDIO_VIZ_VU_RED_START));
+}
+
 static void render_audio_viz(uint8_t led_min, uint8_t led_max) {
     uint8_t time     = scale16by8(g_rgb_timer, qadd8(rgb_matrix_config.speed / 4, 1));
     uint8_t global_v = rgb_matrix_config.hsv.v;
 
-    hsv_t vu     = {.h = scale8(85, 255 - audio_viz_level), .s = 255, .v = scale8(audio_viz_level, global_v)};
+    hsv_t vu     = {.h = audio_viz_vu_hue(audio_viz_level), .s = 255, .v = scale8(audio_viz_level, global_v)};
     rgb_t vu_rgb = hsv_to_rgb(vu);
 
     for (uint8_t i = led_min; i < led_max; i++) {
