@@ -41,7 +41,7 @@ Access to `/dev/hidraw*` needs a udev rule (or root — not recommended). The
 repo ships one in `host/99-akko-5075.rules`:
 
 ```sh
-sudo cp keyboards/akko/5075/keymaps/abixar/host/99-akko-5075.rules /etc/udev/rules.d/
+sudo cp keyboards/akko/5075/keymaps/abixar/audio-visualizer/99-akko-5075.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
@@ -51,7 +51,7 @@ Replug the keyboard after installing the rule.
 ## Usage
 
 ```sh
-cd keyboards/akko/5075/keymaps/abixar/host
+cd keyboards/akko/5075/keymaps/abixar/audio-visualizer
 
 python3 visualizer.py                  # ~47 updates/sec (one report each)
 python3 visualizer.py --every 2        # ~23 updates/sec
@@ -79,7 +79,7 @@ permission, so use a systemd **user** service, not a system service.
 
 ```sh
 mkdir -p ~/.config/systemd/user
-cp keyboards/akko/5075/keymaps/abixar/host/akko-audio-viz.service ~/.config/systemd/user/
+cp keyboards/akko/5075/keymaps/abixar/audio-visualizer/akko-audio-viz.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now akko-audio-viz.service
 systemctl --user status akko-audio-viz.service
