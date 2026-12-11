@@ -16,6 +16,7 @@
 
 #include QMK_KEYBOARD_H
 #include <lib/lib8tion/lib8tion.h>
+#include "host_leds.h"
 
 enum __layers {
     BASE,
@@ -61,6 +62,7 @@ static side_glow_config_t side_glow = {
 #define AUDIO_VIZ_REPORT_SIZE 32
 #define AUDIO_VIZ_TIMEOUT_MS 2000
 #define AUDIO_VIZ_FLAG_END 0x80
+#define AUDIO_VIZ_FLAG_STATS 0x01
 
 // Side VU hue anchors (0-255). Green/yellow cover the lower ~70% of the
 // level range; full red is reached at ~94%.
@@ -111,11 +113,15 @@ void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
     if (length == AUDIO_VIZ_REPORT_SIZE && data[0] == AUDIO_VIZ_CMD) {
         if (data[2] & AUDIO_VIZ_FLAG_END) {
             audio_viz_seen = false;
+            host_leds_clear();
             return;
         }
         audio_viz_level = data[1];
         for (uint8_t i = 0; i < AUDIO_VIZ_BANDS; i++) {
             audio_viz_bands[i] = data[3 + i];
+        }
+        if (data[2] & AUDIO_VIZ_FLAG_STATS) {
+            host_leds_report(data[25], data[26]);
         }
         audio_viz_last = timer_read32();
         audio_viz_seen = true;
@@ -177,6 +183,11 @@ void keyboard_post_init_user(void) {
         side_glow.prev_animation = SIDE_FOLLOW;
     }
     side_glow.enabled = side_glow.enabled ? 1 : 0;
+    host_leds_init();
+}
+
+void housekeeping_task_user(void) {
+    host_leds_task();
 }
 
 void eeconfig_init_kb_datablock(void) {

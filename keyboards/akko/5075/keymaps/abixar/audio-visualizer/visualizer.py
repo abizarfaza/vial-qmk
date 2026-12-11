@@ -3,8 +3,10 @@
 
 The firmware renders the side VU and the matrix wave; this daemon only sends
 22 band levels plus an overall level in one 32-byte raw HID report per update
-(~47 Hz by default).  No VialRGB direct mode is used, so normal RGB behaviour
-and keycodes are untouched.
+(~47 Hz by default).  The same report also carries CPU activity and the
+1-minute load average in spare bytes for the keyboard's white indicator LEDs.
+No VialRGB direct mode is used, so normal RGB behaviour and keycodes are
+untouched.
 
 Requires firmware built from this keymap (AUDIO_VIZ support).
 
@@ -56,6 +58,11 @@ RAW_EPSIZE = 32
 AUDIO_VIZ_CMD = 0x55
 AUDIO_VIZ_BANDS = 22
 AUDIO_VIZ_FLAG_END = 0x80
+
+# Host indicator stats share the same report (must match keymap.c).
+HOST_STATS_FLAG = 0x01
+CPU_BYTE = 25
+LOAD_BYTE = 26
 
 NBANDS = AUDIO_VIZ_BANDS
 F_MIN = 40.0
@@ -131,13 +138,57 @@ def to_u8(value: float) -> int:
     return max(0, min(255, int(round(value * 255.0))))
 
 
-def send_audio(dev, levels: np.ndarray, overall: float, flags: int = 0) -> None:
+def read_cpu_times() -> tuple[int, int]:
+    """Return (total, idle) jiffies from /proc/stat."""
+    with open("/proc/stat", "r") as f:
+        parts = f.readline().split()
+    values = [int(v) for v in parts[1:9]]
+    idle = values[3] + values[4]  # idle + iowait
+    total = sum(values[:8])       # user..steal; guest is already in user
+    return total, idle
+
+
+def read_load1() -> float:
+    """Return the 1-minute load average."""
+    with open("/proc/loadavg", "r") as f:
+        return float(f.read().split()[0])
+
+
+class HostStats:
+    """CPU activity and load average for the 5075 indicator LEDs."""
+
+    def __init__(self):
+        self.cpu = 0
+        self.load16 = 0
+        self._cpu_last = read_cpu_times()
+        self._cpu_time = time.monotonic()
+
+    def update(self) -> None:
+        now = time.monotonic()
+        if now - self._cpu_time >= 0.1:
+            total, idle = read_cpu_times()
+            dtotal = total - self._cpu_last[0]
+            didle = idle - self._cpu_last[1]
+            if dtotal > 0:
+                usage = 1.0 - didle / dtotal
+                self.cpu = to_u8(max(0.0, min(1.0, usage)))
+            self.load16 = max(0, min(255, int(round(read_load1() * 16.0))))
+            self._cpu_last = (total, idle)
+            self._cpu_time = now
+
+
+def send_audio(dev, levels: np.ndarray, overall: float, flags: int = 0,
+               cpu: int | None = None, load: int | None = None) -> None:
     data = bytearray(RAW_EPSIZE)
     data[0] = AUDIO_VIZ_CMD
     data[1] = to_u8(overall)
     data[2] = flags
     for i in range(AUDIO_VIZ_BANDS):
         data[3 + i] = to_u8(levels[i]) if i < len(levels) else 0
+    if cpu is not None and load is not None:
+        data[2] |= HOST_STATS_FLAG
+        data[CPU_BYTE] = cpu
+        data[LOAD_BYTE] = load
     write(dev, data)
 
 
@@ -217,6 +268,7 @@ def main() -> None:
 
     audio = spawn_audio(args.sink, args.rate, args.chunk)
     spectrum = Spectrum(args.rate, args.chunk, args.gain, args.gate, args.release)
+    stats = HostStats()
     frame_bytes = args.chunk * 4
     dev = None
     last_connect = 0.0
@@ -230,6 +282,7 @@ def main() -> None:
                 break
             frame = np.frombuffer(buf, dtype="<f4")
             levels, overall = spectrum.update(frame)
+            stats.update()
 
             frames += 1
             if frames % args.every:
@@ -248,7 +301,7 @@ def main() -> None:
                 continue
 
             try:
-                send_audio(dev, levels, overall)
+                send_audio(dev, levels, overall, cpu=stats.cpu, load=stats.load16)
             except HID_ERRORS as exc:
                 print(f"Raw HID lost ({exc}); reconnecting...", file=sys.stderr)
                 try:
