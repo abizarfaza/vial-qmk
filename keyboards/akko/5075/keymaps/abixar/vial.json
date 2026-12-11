@@ -3,7 +3,8 @@
     "lighting": "vialrgb",
     "customKeycodes":[
       {"name":"SIDE","title":"Side Glow Animation","shortName":"SIDE"},
-      {"name":"SIDEPWR","title":"Side Glow On/Off","shortName":"SIDEPWR"}
+      {"name":"SIDEPWR","title":"Side Glow On/Off","shortName":"SIDEPWR"},
+      {"name":"AUDIO_VIZ","title":"Host-driven audio visualization","shortName":"AUDIO"}
     ],
     "layouts": {
         "keymap":[
