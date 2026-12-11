@@ -4,7 +4,8 @@
     "customKeycodes":[
       {"name":"SIDE","title":"Side Glow Animation","shortName":"SIDE"},
       {"name":"SIDEPWR","title":"Side Glow On/Off","shortName":"SIDEPWR"},
-      {"name":"AUDIO_VIZ","title":"Host-driven audio visualization","shortName":"AUDIO"}
+      {"name":"AUDIO_VIZ","title":"Host-driven audio visualization","shortName":"AUDIO"},
+      {"name":"HOST_LEDS","title":"Toggle host CPU activity + heartbeat LEDs","shortName":"HOST"}
     ],
     "layouts": {
         "keymap":[

@@ -8,7 +8,7 @@ Host-side companion for the `abixar` Vial-QMK keymap. It handles two jobs:
   two white indicator LEDs.
 
 The keyboard-side names are unchanged: the `AUDIO` key still toggles
-`AUDIO_VIZ`.
+`AUDIO_VIZ`, and the host indicators have a separate `HOST` toggle.
 
 ## Firmware prerequisite
 
@@ -23,11 +23,15 @@ Activation on the keyboard:
 - `SIDE_MODE` cycles all side-glow animations; `AUDIO_VIZ` is last, so cycling
   out of it lands on `SIDE_FOLLOW`.
 - `SIDE_PWR` still turns the side-glow feature off/on.
+- Hold the ALT layer and press the key **over Tilde** (`` ` ``) to toggle the
+  host indicator LEDs. The toggle is persisted in EEPROM; when off, LED2/LED3
+  return to their normal Mac/Win and Win Lock behavior.
 - The selection is persisted in the keyboard EEPROM.
 
 If you have customized the keymap in Vial, the dynamic keymap may shadow the
-new static default. Assign `QK_KB_2` (`0x7E02`) to the ALT encoder key in Vial,
-or clear the dynamic keymap/EEPROM to reload the defaults.
+new static defaults. Assign `QK_KB_2` (`0x7E02`) for AUDIO or `QK_KB_3`
+(`0x7E03`) for HOST in Vial, or clear the dynamic keymap/EEPROM to reload the
+defaults.
 
 ## Requirements
 
@@ -79,18 +83,24 @@ back to normal lighting and indicators immediately.
 
 ## Host indicator LEDs
 
-While the daemon is running and sending stats:
+When the host indicator toggle is on and the daemon is running:
 
 - **LED2** (white, next to Caps Lock) shows **CPU activity**. It lights when
-  system CPU usage is at least ~9% and holds for 150 ms per burst.
+  smoothed system CPU usage is at least ~19% (48/255) and holds for 150 ms per
+  burst, so short spikes are ignored.
 - **LED3** (white) runs the Linux `ledtrig-heartbeat` pattern using the host's
   1-minute load average — the same trigger SBC status LEDs use. At idle the
   cycle is 1260 ms with the two beats 315 ms apart; under load it speeds up
   toward 300 ms.
 - **LED1** remains the normal Caps Lock indicator and is not touched.
-- LED2/LED3 are software-PWM dimmed to 1/8 duty (125 Hz).
-- If the daemon stops, both LEDs revert to their normal keyboard behavior
-  within 2 seconds.
+- **Toggle:** `HOST_LEDS` on the ALT layer over Tilde (hold Caps Lock, press
+  `` ` ``). When off, LED2/LED3 return to the keyboard's normal Mac/Win and
+  Win Lock indicators. The state is saved in EEPROM. In Vial it appears as
+  `HOST` (USER03 / `0x7E03`).
+- LED2/LED3 are software-PWM dimmed to 1/16 duty (6.25%, 62.5 Hz).
+- If the daemon stops or the toggle is off, both LEDs revert to their normal
+  keyboard behavior within 2 seconds (or on the next 1 ms keyboard tick for
+  the toggle).
 
 The stats are carried in spare bytes of the existing `0x55` audio report
 (byte 25 = CPU activity, byte 26 = loadavg × 16), so there is no extra HID

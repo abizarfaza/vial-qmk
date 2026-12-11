@@ -11,8 +11,9 @@
 // Use standard QMK keycode behavior instead of the stock 5075 keycode overrides.
 #define DISABLE_5075_KEYCODES
 
-// Persist the side-glow animation, power state, and the animation to restore when
-// leaving audio_viz (3 bytes) in the keyboard EEPROM datablock. The size doubles as
-// the datablock version; bumping it invalidates stale saved state.
-// v1: 1 byte, v2: 2 bytes, v3: animation list reworked, v4: audio_viz + previous animation.
+// Persist the side-glow animation, power state, the animation to restore when
+// leaving audio_viz, and the host-LED toggle (4 bytes) in the keyboard EEPROM
+// datablock. The size doubles as the datablock version; bumping it invalidates
+// stale saved state.
+// v1: 1 byte, v2: 2 bytes, v3: animation list reworked, v4: audio_viz + previous animation + host LED toggle.
 #define EECONFIG_KB_DATA_SIZE 4

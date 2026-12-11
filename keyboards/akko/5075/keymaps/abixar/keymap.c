@@ -43,18 +43,21 @@ enum custom_keycodes {
     SIDE_MODE = QK_KB_0,
     SIDE_PWR  = QK_KB_1,
     AUDIO_VIZ = QK_KB_2,
+    HOST_LEDS = QK_KB_3,
 };
 
 typedef struct {
     uint8_t animation;
     uint8_t enabled;
     uint8_t prev_animation;
+    uint8_t host_leds;
 } side_glow_config_t;
 
 static side_glow_config_t side_glow = {
     .animation      = SIDE_FOLLOW,
     .enabled        = 1,
     .prev_animation = SIDE_FOLLOW,
+    .host_leds      = 0,
 };
 
 #define AUDIO_VIZ_CMD 0x55
@@ -94,7 +97,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 
     [ALT] = LAYOUT( /* Alt */
         QK_BOOT, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, _______, QK_CLEAR_EEPROM,  AUDIO_VIZ,
-        _______, _______, _______, _______, _______, _______, _______, KC_P7,   KC_P8,   KC_P9,   KC_PAST, _______, _______, KC_NUM,           KC_INS,
+        HOST_LEDS, _______, _______, _______, _______, _______, _______, KC_P7,   KC_P8,   KC_P9,   KC_PAST, _______, _______, KC_NUM,           KC_INS,
         _______, _______, RGB_HUI, _______, _______, _______, _______, KC_P4,   KC_P5,   KC_P6,   KC_PMNS, _______, SIDE_PWR, SIDE_MODE,          KC_HOME,
         _______, RGB_SAD, RGB_HUD, RGB_SAI, _______, _______, _______, KC_P1,   KC_P2,   KC_P3,   KC_PPLS, _______,          RGB_TOG,          KC_END,
         KC_MPRV, RGB_VAD, RGB_VAI, _______, _______, _______, _______, KC_P0,   KC_PDOT, KC_PENT, KC_PSLS,          KC_MNXT, RGB_SPI, _______,
@@ -165,6 +168,13 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
                 eeconfig_update_kb_datablock(&side_glow, 0, sizeof(side_glow));
             }
             return false;
+        case HOST_LEDS:
+            if (record->event.pressed) {
+                side_glow.host_leds = !side_glow.host_leds;
+                host_leds_set_enabled(side_glow.host_leds);
+                eeconfig_update_kb_datablock(&side_glow, 0, sizeof(side_glow));
+            }
+            return false;
     }
     return true;
 }
@@ -183,7 +193,9 @@ void keyboard_post_init_user(void) {
         side_glow.prev_animation = SIDE_FOLLOW;
     }
     side_glow.enabled = side_glow.enabled ? 1 : 0;
+    side_glow.host_leds = (side_glow.host_leds == 1) ? 1 : 0;
     host_leds_init();
+    host_leds_set_enabled(side_glow.host_leds);
 }
 
 void housekeeping_task_user(void) {
@@ -194,6 +206,8 @@ void eeconfig_init_kb_datablock(void) {
     side_glow.animation      = SIDE_FOLLOW;
     side_glow.enabled        = 1;
     side_glow.prev_animation = SIDE_FOLLOW;
+    side_glow.host_leds      = 0;
+    host_leds_set_enabled(false);
     eeconfig_update_kb_datablock(&side_glow, 0, sizeof(side_glow));
 }
 

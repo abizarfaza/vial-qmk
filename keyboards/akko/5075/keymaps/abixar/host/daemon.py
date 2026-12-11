@@ -64,6 +64,9 @@ HOST_STATS_FLAG = 0x01
 CPU_BYTE = 25
 LOAD_BYTE = 26
 
+# Smooth CPU activity so a single 0.1 s spike does not light LED2.
+CPU_SMOOTHING = 0.35
+
 NBANDS = AUDIO_VIZ_BANDS
 F_MIN = 40.0
 F_MAX = 16000.0
@@ -159,6 +162,7 @@ class HostStats:
 
     def __init__(self):
         self.cpu = 0
+        self._cpu_ema = 0.0
         self.load16 = 0
         self._cpu_last = read_cpu_times()
         self._cpu_time = time.monotonic()
@@ -171,7 +175,8 @@ class HostStats:
             didle = idle - self._cpu_last[1]
             if dtotal > 0:
                 usage = 1.0 - didle / dtotal
-                self.cpu = to_u8(max(0.0, min(1.0, usage)))
+                self._cpu_ema = CPU_SMOOTHING * usage + (1.0 - CPU_SMOOTHING) * self._cpu_ema
+                self.cpu = to_u8(self._cpu_ema)
             self.load16 = max(0, min(255, int(round(read_load1() * 16.0))))
             self._cpu_last = (total, idle)
             self._cpu_time = now
