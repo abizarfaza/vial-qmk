@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Host audio analyzer for the Akko 5075 AUDIO_VIZ firmware mode.
+"""Host daemon for the Akko 5075 keyboard.
 
-The firmware renders the side VU and the matrix wave; this daemon only sends
-22 band levels plus an overall level in one 32-byte raw HID report per update
+The firmware renders the side VU and the matrix wave; this daemon sends 22
+band levels plus an overall level in one 32-byte raw HID report per update
 (~47 Hz by default).  The same report also carries CPU activity and the
 1-minute load average in spare bytes for the keyboard's white indicator LEDs.
 No VialRGB direct mode is used, so normal RGB behaviour and keycodes are
@@ -18,10 +18,10 @@ Host requirements:
     parec            (pulseaudio-utils, or PipeWire's pulse compatibility)
 
 Examples:
-    python3 visualizer.py
-    python3 visualizer.py --every 2
-    python3 visualizer.py --gain 1.5
-    python3 visualizer.py --list
+    python3 daemon.py
+    python3 daemon.py --every 2
+    python3 daemon.py --gain 1.5
+    python3 daemon.py --list
 """
 
 from __future__ import annotations
@@ -240,7 +240,7 @@ def spawn_audio(sink: str, rate: int, chunk: int) -> subprocess.Popen:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Audio analyzer for the Akko 5075 AUDIO_VIZ firmware mode."
+        description="Host daemon for the Akko 5075 keyboard."
     )
     parser.add_argument("--sink", default="@DEFAULT_MONITOR@",
                         help="Pulse/PipeWire source to capture (default: default sink monitor)")

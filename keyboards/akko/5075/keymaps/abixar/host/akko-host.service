@@ -1,0 +1,17 @@
+[Unit]
+Description=Akko 5075 host daemon (audio visualizer + indicator LEDs)
+After=pipewire.service pipewire-pulse.service wireplumber.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 %h/Projects/vial-qmk/keyboards/akko/5075/keymaps/abixar/host/daemon.py
+WorkingDirectory=%h/Projects/vial-qmk/keyboards/akko/5075/keymaps/abixar/host
+Restart=always
+RestartSec=3
+SyslogIdentifier=akko-host
+
+[Install]
+WantedBy=default.target

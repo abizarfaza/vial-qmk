@@ -1,14 +1,19 @@
-# Akko 5075 audio visualizer (AUDIO_VIZ firmware mode)
+# Akko 5075 host daemon
 
-This version moves the rendering into the firmware. The host daemon only sends
-22 band levels plus an overall loudness value in **one 32-byte raw HID report
-per update** (~47 Hz by default). No VialRGB direct mode is used, so normal RGB
-behaviour and keycodes are untouched.
+Host-side companion for the `abixar` Vial-QMK keymap. It handles two jobs:
+
+- sends 22 audio band levels plus overall loudness to the firmware's
+  `AUDIO_VIZ` RGB mode (one 32-byte raw HID report per update, ~47 Hz);
+- sends CPU activity and the host's 1-minute load average for the keyboard's
+  two white indicator LEDs.
+
+The keyboard-side names are unchanged: the `AUDIO` key still toggles
+`AUDIO_VIZ`.
 
 ## Firmware prerequisite
 
 Build and flash the `abixar` keymap; it contains the `AUDIO_VIZ` mode, the
-custom keycode, and the raw HID receiver.
+custom keycode, the raw HID receiver, and the host indicator logic.
 
 Activation on the keyboard:
 
@@ -41,7 +46,7 @@ Access to `/dev/hidraw*` needs a udev rule (or root — not recommended). The
 repo ships one in `host/99-akko-5075.rules`:
 
 ```sh
-sudo cp keyboards/akko/5075/keymaps/abixar/audio-visualizer/99-akko-5075.rules /etc/udev/rules.d/
+sudo cp keyboards/akko/5075/keymaps/abixar/host/99-akko-5075.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 ```
@@ -51,18 +56,18 @@ Replug the keyboard after installing the rule.
 ## Usage
 
 ```sh
-cd keyboards/akko/5075/keymaps/abixar/audio-visualizer
+cd keyboards/akko/5075/keymaps/abixar/host
 
-python3 visualizer.py                  # ~47 updates/sec (one report each)
-python3 visualizer.py --every 2        # ~23 updates/sec
-python3 visualizer.py --gain 1.5       # hotter levels
-python3 visualizer.py --list           # verify the raw HID interface
+python3 daemon.py                  # ~47 updates/sec (one report each)
+python3 daemon.py --every 2        # ~23 updates/sec
+python3 daemon.py --gain 1.5       # hotter levels
+python3 daemon.py --list           # verify the raw HID interface
 ```
 
 Capture a specific sink instead of the default monitor:
 
 ```sh
-python3 visualizer.py --sink "$(pactl get-default-sink).monitor"
+python3 daemon.py --sink "$(pactl get-default-sink).monitor"
 ```
 
 Tuning: `--gain` (level multiplier), `--gate` (noise gate), `--release`
@@ -70,7 +75,26 @@ Tuning: `--gain` (level multiplier), `--gate` (noise gate), `--release`
 audio frames).
 
 Ctrl+C, or stopping the service, sends a final END report so the firmware drops
-back to normal lighting immediately.
+back to normal lighting and indicators immediately.
+
+## Host indicator LEDs
+
+While the daemon is running and sending stats:
+
+- **LED2** (white, next to Caps Lock) shows **CPU activity**. It lights when
+  system CPU usage is at least ~9% and holds for 150 ms per burst.
+- **LED3** (white) runs the Linux `ledtrig-heartbeat` pattern using the host's
+  1-minute load average — the same trigger SBC status LEDs use. At idle the
+  cycle is 1260 ms with the two beats 315 ms apart; under load it speeds up
+  toward 300 ms.
+- **LED1** remains the normal Caps Lock indicator and is not touched.
+- LED2/LED3 are software-PWM dimmed to 1/8 duty (125 Hz).
+- If the daemon stops, both LEDs revert to their normal keyboard behavior
+  within 2 seconds.
+
+The stats are carried in spare bytes of the existing `0x55` audio report
+(byte 25 = CPU activity, byte 26 = loadavg × 16), so there is no extra HID
+traffic.
 
 ## Run as a user service
 
@@ -79,11 +103,11 @@ permission, so use a systemd **user** service, not a system service.
 
 ```sh
 mkdir -p ~/.config/systemd/user
-cp keyboards/akko/5075/keymaps/abixar/audio-visualizer/akko-audio-viz.service ~/.config/systemd/user/
+cp keyboards/akko/5075/keymaps/abixar/host/akko-host.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now akko-audio-viz.service
-systemctl --user status akko-audio-viz.service
-journalctl --user -u akko-audio-viz.service -f
+systemctl --user enable --now akko-host.service
+systemctl --user status akko-host.service
+journalctl --user -u akko-host.service -f
 ```
 
 - The unit assumes the repo is at `~/Projects/vial-qmk`. If yours is elsewhere,
@@ -91,11 +115,11 @@ journalctl --user -u akko-audio-viz.service -f
 - It starts at login and restarts on failure. It does **not** select `AUDIO_VIZ`;
   press the mode key once (the choice is persisted on the keyboard).
 - If you change the default audio sink, restart it:
-  `systemctl --user restart akko-audio-viz.service`.
-- Stop/disable: `systemctl --user disable --now akko-audio-viz.service`.
-- Don't run `visualizer.py` manually while the service is active.
+  `systemctl --user restart akko-host.service`.
+- Stop/disable: `systemctl --user disable --now akko-host.service`.
+- Don't run `daemon.py` manually while the service is active.
 
-## What it draws
+## What it draws (AUDIO_VIZ)
 
 Rendering happens in the firmware at the RGB matrix's native frame rate:
 
