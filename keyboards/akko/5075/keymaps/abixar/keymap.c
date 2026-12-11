@@ -124,6 +124,12 @@ void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
     data[0] = 0xFF; // id_unhandled, matching the weak via.c default
 }
 
+// AUDIO_VIZ reports are one-way host->keyboard data; do not echo them, so
+// Vial's raw HID request/response stream is not interleaved with audio data.
+bool via_raw_hid_should_echo(uint8_t *data, uint8_t length) {
+    return !(length == AUDIO_VIZ_REPORT_SIZE && data[0] == AUDIO_VIZ_CMD);
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     switch (keycode) {
         case SIDE_MODE:

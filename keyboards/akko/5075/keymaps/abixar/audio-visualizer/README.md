@@ -121,4 +121,7 @@ keyboard to enable it. The host can run all the time; data is ignored unless
 - The daemon is read-only for audio and only sends reports — no EEPROM or
   bootloader access. USB disconnect errors are caught and retried.
 - `side_glow.enabled` must be on for the visuals; `SIDE_PWR` toggles it.
+- Vial can stay open while the service runs: `AUDIO_VIZ` reports are not echoed
+  back on the raw HID interface. If you are on older firmware that echoes them,
+  stop the service before opening Vial and start it afterwards.
 - Keep flashing patterns moderate (photosensitivity).

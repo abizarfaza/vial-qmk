@@ -127,13 +127,6 @@ def write(dev, payload: bytes | bytearray) -> None:
     dev.write(report(payload))
 
 
-def drain(dev) -> None:
-    """Discard the firmware's echo reports so the kernel buffer stays empty."""
-    while True:
-        if not dev.read(RAW_EPSIZE, 0):
-            break
-
-
 def to_u8(value: float) -> int:
     return max(0, min(255, int(round(value * 255.0))))
 
@@ -256,7 +249,6 @@ def main() -> None:
 
             try:
                 send_audio(dev, levels, overall)
-                drain(dev)
             except HID_ERRORS as exc:
                 print(f"Raw HID lost ({exc}); reconnecting...", file=sys.stderr)
                 try:
@@ -270,7 +262,6 @@ def main() -> None:
         if dev is not None:
             try:
                 send_audio(dev, [0.0] * AUDIO_VIZ_BANDS, 0.0, AUDIO_VIZ_FLAG_END)
-                drain(dev)
             except Exception:
                 pass
             try:

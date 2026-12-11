@@ -201,6 +201,15 @@ __attribute__((weak)) void raw_hid_receive_kb(uint8_t *data, uint8_t length) {
     *command_id         = id_unhandled;
 }
 
+// Keyboard level code can override this to suppress the automatic echo of a
+// report. Useful for periodic host->keyboard data on the raw HID interface,
+// which would otherwise interleave with VIA/Vial request/response traffic.
+__attribute__((weak)) bool via_raw_hid_should_echo(uint8_t *data, uint8_t length) {
+    (void)data;
+    (void)length;
+    return true;
+}
+
 // VIA handles received HID messages first, and will route to
 // raw_hid_receive_kb() for command IDs that are not handled here.
 // This gives the keyboard code level the ability to handle the command
@@ -462,8 +471,11 @@ void raw_hid_receive(uint8_t *data, uint8_t length) {
 skip:
 #endif
     // Return the same buffer, optionally with values changed
-    // (i.e. returning state to the host, or the unhandled state).
-    raw_hid_send(data, length);
+    // (i.e. returning state to the host, or the unhandled state), unless the
+    // keyboard suppresses the echo for this report.
+    if (via_raw_hid_should_echo(data, length)) {
+        raw_hid_send(data, length);
+    }
 }
 
 #if defined(VIA_QMK_BACKLIGHT_ENABLE)
